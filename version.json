@@ -1,7 +1,7 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.0.0/pdd-translator.apk",
-  "sha256": "ac766764cf0cfb8331160741e5e98ac69dd03ed0224e4284a66852c2debe4d25",
-  "notes": "Первая сборка: каркас, движки перевода пока не подключены"
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.1.0/pdd-translator.apk",
+  "sha256": "517cdc4fff0141988e126eb44ec5d5ca0af2f7ce82e8c2e3d6e812dd5729cc75",
+  "notes": "Своя иконка. Настоящий перевод: OCR ML Kit, Gemini, Яндекс, офлайн ML Kit. Кэш и журнал сохраняются."
 }
