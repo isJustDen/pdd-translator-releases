@@ -1,0 +1,7 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.0.0/pdd-translator.apk",
+  "sha256": "ac766764cf0cfb8331160741e5e98ac69dd03ed0224e4284a66852c2debe4d25",
+  "notes": "Первая сборка: каркас, движки перевода пока не подключены"
+}
