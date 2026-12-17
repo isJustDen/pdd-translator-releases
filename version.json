@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
-  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.2.0/pdd-translator.apk",
-  "sha256": "02caf8382f05a84bab88a468d30d745e7e1b6771bafe7ff97e459cdf073fd16f",
-  "notes": "Без иероглифов, кнопка «Перевести». Русский текст не переводится, плашки в цвет фона только на переведённом. Gemini: новая модель по умолчанию и выбор модели из списка. Офлайн-модели: прогресс и причина ошибки. Настройки упрощены."
+  "versionCode": 4,
+  "versionName": "1.2.1",
+  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.2.1/pdd-translator.apk",
+  "sha256": "3feab08b6d12ba904d59575bad641ecc55a04d071968bbb50106e921ce461274",
+  "notes": "Исправлено: распознавание текста и скачивание офлайн-моделей падали с ошибкой. Gemini: если модель перегружена (503), перевод идёт через запасную модель, в ошибке видна причина от Google."
 }
