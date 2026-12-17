@@ -1,7 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.1.0/pdd-translator.apk",
-  "sha256": "517cdc4fff0141988e126eb44ec5d5ca0af2f7ce82e8c2e3d6e812dd5729cc75",
-  "notes": "Своя иконка. Настоящий перевод: OCR ML Kit, Gemini, Яндекс, офлайн ML Kit. Кэш и журнал сохраняются."
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.2.0/pdd-translator.apk",
+  "sha256": "02caf8382f05a84bab88a468d30d745e7e1b6771bafe7ff97e459cdf073fd16f",
+  "notes": "Без иероглифов, кнопка «Перевести». Русский текст не переводится, плашки в цвет фона только на переведённом. Gemini: новая модель по умолчанию и выбор модели из списка. Офлайн-модели: прогресс и причина ошибки. Настройки упрощены."
 }
