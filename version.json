@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.2.1",
-  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.2.1/pdd-translator.apk",
-  "sha256": "3feab08b6d12ba904d59575bad641ecc55a04d071968bbb50106e921ce461274",
-  "notes": "Исправлено: распознавание текста и скачивание офлайн-моделей падали с ошибкой. Gemini: если модель перегружена (503), перевод идёт через запасную модель, в ошибке видна причина от Google."
+  "versionCode": 5,
+  "versionName": "1.3.0",
+  "apk": "https://github.com/isJustDen/pdd-translator-releases/releases/download/v1.3.0/pdd-translator.apk",
+  "sha256": "4da1fb4907d5745b9ff6fe026557d51b0a275b7ae7cee89a532ee85e1bc075a7",
+  "notes": "Живой перевод: после «Перевести» плашки прячутся при прокрутке и возвращаются после остановки, новые страницы Pinduoduo переводятся сами. Название товара в несколько строк переводится целиком. Карусели не сбрасывают перевод."
 }
