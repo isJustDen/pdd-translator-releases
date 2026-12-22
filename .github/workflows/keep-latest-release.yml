@@ -1,0 +1,62 @@
+name: Оставить только последний релиз
+
+# Удаляет старые релизы вместе с их APK. Теги и история git остаются,
+# поэтому прежний APK можно достать: git show v1.2.1:pdd-translator.apk > old.apk
+#
+# Запуск: вышел релиз, изменился version.json (или этот файл) либо вручную.
+# Два первых события нужны оба: релиз и version.json публикуются по отдельности,
+# и чистить можно только после второго из них. До этого проверка ниже пропустит запуск.
+on:
+  release:
+    types: [released]
+  push:
+    branches: [main]
+    paths:
+      - version.json
+      - .github/workflows/keep-latest-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keep-latest-release
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Проверить последний релиз и удалить остальные
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # Что сейчас скачает автообновление.
+          manifest=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/version.json?ref=main")
+          want_url=$(jq -r .apk <<<"$manifest")
+          want_sha=$(jq -r .sha256 <<<"$manifest")
+
+          # Последний релиз и контрольная сумма его APK.
+          latest=$(gh api "repos/$REPO/releases/latest")
+          keep_id=$(jq -r .id <<<"$latest")
+          keep_tag=$(jq -r .tag_name <<<"$latest")
+          have_sha=$(jq -r --arg u "$want_url" \
+            '.assets[] | select(.browser_download_url == $u) | .digest // "" | ltrimstr("sha256:")' <<<"$latest")
+
+          # Не совпало: релиз ещё публикуется. Ничего не трогаем, чтобы не сломать обновление.
+          if [ -z "$have_sha" ] || [ "$have_sha" != "$want_sha" ]; then
+            echo "::warning::version.json не указывает на APK последнего релиза $keep_tag, удаление пропущено"
+            exit 0
+          fi
+
+          echo "Оставляю $keep_tag"
+          old=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false and .id != $keep_id) | \"\(.id) \(.tag_name)\"")
+          while read -r id tag; do
+            [ -n "$id" ] || continue
+            echo "Удаляю релиз $tag"
+            gh api -X DELETE "repos/$REPO/releases/$id"
+          done <<<"$old"
