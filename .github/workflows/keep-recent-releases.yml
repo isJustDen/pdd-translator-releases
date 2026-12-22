@@ -1,6 +1,6 @@
 name: Оставить два последних релиза
 
-# Хранит последний релиз (его скачивает автообновление) и предыдущий (для отката).
+# Хранит текущий релиз (его скачивает автообновление) и предыдущий розданный (для отката).
 # Более старые релизы удаляет вместе с их APK, теги остаются.
 #
 # Запуск: вышел релиз, изменился version.json (или этот файл) либо вручную.
@@ -52,18 +52,33 @@ jobs:
             exit 0
           fi
 
-          # Остальные релизы от новых к старым. Черновики и предварительные не трогаем.
-          others=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
-            --jq ".[] | select(.draft == false and .prerelease == false and .id != $keep_id) | \"\(.published_at) \(.id) \(.tag_name)\"" \
-            | sort -r)
+          # Предыдущая версия, которую раздавало автообновление: ищем в истории version.json.
+          # Просто «предпоследний релиз» не годится: он мог быть опубликован, но не роздан.
+          prev_url=""
+          shas=$(gh api "repos/$REPO/commits?path=version.json&sha=main&per_page=100" --jq '.[].sha')
+          for sha in $shas; do
+            url=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/version.json?ref=$sha" | jq -r .apk)
+            if [ "$url" != "$want_url" ]; then
+              prev_url=$url
+              break
+            fi
+          done
 
-          echo "Оставляю $keep_tag (последний)"
-          previous=true
-          while read -r _ id tag; do
-            [ -n "$id" ] || continue
-            if $previous; then
+          # Все прочие релизы. Черновики и предварительные не трогаем.
+          others=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false and .prerelease == false and .id != $keep_id)
+              | \"\(.id) \(.tag_name) \(any(.assets[]; .browser_download_url == \"$prev_url\"))\"")
+
+          # Релиз для отката не нашёлся: лучше оставить всё, чем удалить лишнее.
+          if ! grep -q ' true$' <<<"$others"; then
+            echo "::warning::не найден релиз предыдущей версии, удаление пропущено"
+            exit 0
+          fi
+
+          echo "Оставляю $keep_tag (текущий)"
+          while read -r id tag is_prev; do
+            if [ "$is_prev" = true ]; then
               echo "Оставляю $tag (для отката)"
-              previous=false
               continue
             fi
             echo "Удаляю релиз $tag"
