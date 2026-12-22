@@ -1,7 +1,7 @@
-name: Оставить только последний релиз
+name: Оставить два последних релиза
 
-# Удаляет старые релизы вместе с их APK. Теги и история git остаются,
-# поэтому прежний APK можно достать: git show v1.2.1:pdd-translator.apk > old.apk
+# Хранит последний релиз (его скачивает автообновление) и предыдущий (для отката).
+# Более старые релизы удаляет вместе с их APK, теги остаются.
 #
 # Запуск: вышел релиз, изменился version.json (или этот файл) либо вручную.
 # Два первых события нужны оба: релиз и version.json публикуются по отдельности,
@@ -13,21 +13,21 @@ on:
     branches: [main]
     paths:
       - version.json
-      - .github/workflows/keep-latest-release.yml
+      - .github/workflows/keep-recent-releases.yml
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: keep-latest-release
+  group: keep-recent-releases
 
 jobs:
   cleanup:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Проверить последний релиз и удалить остальные
+      - name: Проверить последний релиз и удалить старые
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -52,11 +52,20 @@ jobs:
             exit 0
           fi
 
-          echo "Оставляю $keep_tag"
-          old=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
-            --jq ".[] | select(.draft == false and .id != $keep_id) | \"\(.id) \(.tag_name)\"")
-          while read -r id tag; do
+          # Остальные релизы от новых к старым. Черновики и предварительные не трогаем.
+          others=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false and .prerelease == false and .id != $keep_id) | \"\(.published_at) \(.id) \(.tag_name)\"" \
+            | sort -r)
+
+          echo "Оставляю $keep_tag (последний)"
+          previous=true
+          while read -r _ id tag; do
             [ -n "$id" ] || continue
+            if $previous; then
+              echo "Оставляю $tag (для отката)"
+              previous=false
+              continue
+            fi
             echo "Удаляю релиз $tag"
             gh api -X DELETE "repos/$REPO/releases/$id"
-          done <<<"$old"
+          done <<<"$others"
