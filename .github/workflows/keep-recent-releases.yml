@@ -1,0 +1,86 @@
+name: Оставить два последних релиза
+
+# Хранит текущий релиз (его скачивает автообновление) и предыдущий розданный (для отката).
+# Более старые релизы удаляет вместе с их APK, теги остаются.
+#
+# Запуск: вышел релиз, изменился version.json (или этот файл) либо вручную.
+# Два первых события нужны оба: релиз и version.json публикуются по отдельности,
+# и чистить можно только после второго из них. До этого проверка ниже пропустит запуск.
+on:
+  release:
+    types: [released]
+  push:
+    branches: [main]
+    paths:
+      - version.json
+      - .github/workflows/keep-recent-releases.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keep-recent-releases
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Проверить последний релиз и удалить старые
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # Что сейчас скачает автообновление.
+          manifest=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/version.json?ref=main")
+          want_url=$(jq -r .apk <<<"$manifest")
+          want_sha=$(jq -r .sha256 <<<"$manifest")
+
+          # Последний релиз и контрольная сумма его APK.
+          latest=$(gh api "repos/$REPO/releases/latest")
+          keep_id=$(jq -r .id <<<"$latest")
+          keep_tag=$(jq -r .tag_name <<<"$latest")
+          have_sha=$(jq -r --arg u "$want_url" \
+            '.assets[] | select(.browser_download_url == $u) | .digest // "" | ltrimstr("sha256:")' <<<"$latest")
+
+          # Не совпало: релиз ещё публикуется. Ничего не трогаем, чтобы не сломать обновление.
+          if [ -z "$have_sha" ] || [ "$have_sha" != "$want_sha" ]; then
+            echo "::warning::version.json не указывает на APK последнего релиза $keep_tag, удаление пропущено"
+            exit 0
+          fi
+
+          # Предыдущая версия, которую раздавало автообновление: ищем в истории version.json.
+          # Просто «предпоследний релиз» не годится: он мог быть опубликован, но не роздан.
+          prev_url=""
+          shas=$(gh api "repos/$REPO/commits?path=version.json&sha=main&per_page=100" --jq '.[].sha')
+          for sha in $shas; do
+            url=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/version.json?ref=$sha" | jq -r .apk)
+            if [ "$url" != "$want_url" ]; then
+              prev_url=$url
+              break
+            fi
+          done
+
+          # Все прочие релизы. Черновики и предварительные не трогаем.
+          others=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+            --jq ".[] | select(.draft == false and .prerelease == false and .id != $keep_id)
+              | \"\(.id) \(.tag_name) \(any(.assets[]; .browser_download_url == \"$prev_url\"))\"")
+
+          # Релиз для отката не нашёлся: лучше оставить всё, чем удалить лишнее.
+          if ! grep -q ' true$' <<<"$others"; then
+            echo "::warning::не найден релиз предыдущей версии, удаление пропущено"
+            exit 0
+          fi
+
+          echo "Оставляю $keep_tag (текущий)"
+          while read -r id tag is_prev; do
+            if [ "$is_prev" = true ]; then
+              echo "Оставляю $tag (для отката)"
+              continue
+            fi
+            echo "Удаляю релиз $tag"
+            gh api -X DELETE "repos/$REPO/releases/$id"
+          done <<<"$others"
